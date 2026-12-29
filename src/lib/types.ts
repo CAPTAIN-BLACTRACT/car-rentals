@@ -60,6 +60,20 @@ export interface Booking {
   createdAt: string;
 }
 
+export const USER_ROLES = ["customer", "admin"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  passwordHash: string;
+  createdAt: string;
+}
+
+export type PublicUser = Omit<User, "passwordHash">;
+
 export interface DashboardStats {
   totalCars: number;
   availableCars: number;

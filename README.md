@@ -7,8 +7,10 @@ A clean, single-repo boilerplate for a car rental agency built with **Next.js (A
 - **Public Storefront (`/`)**: Search, category filters, and pickup/return date availability checks.
 - **Vehicle Detail & Booking (`/cars/[id]`)**: Specs, live rental estimate, and booking submission with server-side conflict checks and total price calculation.
 - **Admin Console (`/admin`)**: KPI overview, reservation status workflow (`pending` → `confirmed` → `completed` / `cancelled`), fleet availability toggles, and add/delete vehicles.
+- **Auth Pages (`/login`, `/register`)**: Email/password sign-in and registration backed by `scrypt` password hashing and signed `HttpOnly` HMAC-SHA256 session cookies.
 - **Serverless API (`src/app/api/**`)**:
   - `GET /api/health`
+  - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
   - `GET /api/cars`, `POST /api/cars` (query: `?category=&search=&available=true&startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`)
   - `GET /api/cars/[id]`, `PATCH /api/cars/[id]`, `DELETE /api/cars/[id]`
   - `GET /api/bookings`, `POST /api/bookings` (query: `?status=&carId=`)
@@ -29,10 +31,12 @@ Open [http://localhost:3000](http://localhost:3000) for the storefront and [http
 
 | Variable | Required | Description |
 | --- | --- | --- |
+| `SESSION_SECRET` | Prod | Secret used to sign `HttpOnly` session cookies (`openssl rand -hex 32`) |
 | `NEXT_PUBLIC_AGENCY_NAME` | No | Brand name displayed across the app (default: `Rana Car Rental`) |
 | `NEXT_PUBLIC_CURRENCY` | No | ISO currency code for formatting (default: `USD`) |
+| `SUPABASE_URL` | Prod | Your Supabase project URL (`Project Settings -> API`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Prod | Server-only service role key (never expose to the client) |
 | `ADMIN_API_KEY` | No | Optional secret protecting mutating/admin API endpoints via `x-admin-key` or `Authorization: Bearer <key>`. Leave blank for open demo mode. |
-| `DATABASE_URL` | No | Connection string placeholder when replacing the in-memory store with a database. |
 
 ## Deploy to Vercel
 
@@ -44,13 +48,21 @@ Open [http://localhost:3000](http://localhost:3000) for the storefront and [http
 3. (Recommended) Add `ADMIN_API_KEY` and any branding env vars in Vercel Project Settings → Environment Variables.
 4. Deploy. Every route under `src/app/api/` runs automatically as a serverless function.
 
-## Moving to a Real Database
+## Supabase Setup
 
-All data access is isolated in **`src/lib/store.ts`**. Currently it uses a seeded in-memory store (attached to `globalThis`), which is great for zero-setup demos but **will reset on serverless cold starts / scale-out**.
+[src/lib/store.ts](src/lib/store.ts) automatically uses **Supabase Postgres** whenever `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set (and falls back to in-memory seed data in local dev until you add them).
 
-To make data durable in production:
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor**, paste and run `supabase/schema.sql`.
+3. Copy your **Project URL** and **service_role** key from **Project Settings → API** into `.env.local` (and Vercel Environment Variables):
+   ```env
+   SUPABASE_URL=https://your-project-ref.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+   ```
+4. Seed demo users, cars, and bookings:
+   ```bash
+   npm run db:seed
+   ```
+5. Check `http://localhost:3000/api/health` — it should return `"storage": "supabase"`.
 
-1. Provision a serverless-friendly database such as **Neon Postgres**, **Supabase**, or **Turso**.
-2. Set `DATABASE_URL` in `.env.local` and Vercel env vars.
-3. Replace the implementations inside `src/lib/store.ts` with Drizzle/Prisma/SQL queries while keeping the exported function signatures unchanged.
-4. Before taking real customer bookings, also replace the optional `ADMIN_API_KEY` header check in `src/lib/auth.ts` with full user authentication (e.g., Auth.js, Clerk, or Supabase Auth) and wire up payments (e.g., Stripe Checkout).
+> **Note:** RLS is enabled on all tables with no public policies so browsers cannot bypass your Next.js API routes. Before taking real customer bookings, consider also upgrading [src/lib/auth.ts](src/lib/auth.ts) / adding payments (e.g., Stripe Checkout).

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CarFront } from "lucide-react";
 import { AGENCY_NAME } from "@/lib/config";
+import { AuthNav } from "./AuthNav";
 
 export function Navbar() {
   return (
@@ -29,12 +30,7 @@ export function Navbar() {
           >
             Admin
           </Link>
-          <Link
-            href="/#fleet"
-            className="ml-1 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-700"
-          >
-            Book Now
-          </Link>
+          <AuthNav />
         </nav>
       </div>
     </header>
